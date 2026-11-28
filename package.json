@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "jest"
+    "test": "jest",
+    "migrate": "node db/migrate.js",
+    "db:reset": "node db/migrate.js --reset"
   },
   "engines": {
     "node": ">=18"
