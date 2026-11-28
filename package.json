@@ -9,7 +9,9 @@
     "dev": "node --watch src/server.js",
     "test": "jest",
     "migrate": "node db/migrate.js",
-    "db:reset": "node db/migrate.js --reset"
+    "db:reset": "node db/migrate.js --reset",
+    "seed": "node db/seed.js",
+    "db:setup": "node db/migrate.js --reset && node db/seed.js"
   },
   "engines": {
     "node": ">=18"
