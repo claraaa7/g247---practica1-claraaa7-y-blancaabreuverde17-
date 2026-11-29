@@ -20,3 +20,24 @@ Aquí se anota cada aportación relevante del agente: qué se le pidió, qué de
 - **Todo PASA.** Un tester que no encuentra ningún fallo en 143 casos merece desconfianza. Por eso se contrastaron a mano los puntos dudosos (entradas 3, 4 y 7) en lugar de aceptar el resultado.
 - **El contrato que recibió salía de nuestro propio README**, así que las comprobaciones comprueban que la API cumple lo que nosotras hemos escrito, no que sea una buena API.
 - **Se ejecutó una sola vez.** Los datos quedaron modificados por las pruebas (el agente llegó a vaciar la colección), por lo que se reinició el servidor para volver a las 8 recetas iniciales.
+
+
+
+---
+
+## Práctica 2
+
+Registro de lo que se pidió a la IA y qué hicimos con el resultado.
+
+| Qué se pidió | Qué se comprobó | Aceptado | Corregido | Descartado y por qué |
+|---|---|---|---|---|
+| Migraciones, seed y modelos con consultas SQL parametrizadas (búsqueda, filtros, orden y paginación) | Se probó contra PostgreSQL: recetas visibles según el rol, `total` antes de paginar, orden con lista blanca, intento de inyección SQL | La estructura de modelos y las consultas parametrizadas | Nada | Búsqueda con `LIKE`: los `%` y `_` escritos por el usuario actuarían como comodines. Se usó `strpos` |
+| Validación con Zod, login con JWT y permisos de recetas | Pruebas manuales con PowerShell (401, 400, 403) y la suite de tests | El middleware de validación, el mapper y el orden de comprobaciones (401, 404, 403, 400) | **Defecto de la IA:** el código usaba la columna `owner_id` y nuestra migración tenía `user_id`; la API daba un error 500. Se renombró a `owner_id` en la migración y el seed. Commit `348b77d` (el defecto venía de `969295c`) | Validar solo en el cliente: la API tiene que ser la fuente de verdad |
+| 33 tests de la API | Se ejecutaron varias veces seguidas con el seed recargado | La suite con Jest y Supertest, con los totales calculados por SQL | **Defecto de la IA:** la primera versión dejaba una receta sin borrar y suponía un número fijo de recetas; además, el test viejo de la P1 fallaba con `app.address is not a function` porque `app.js` ahora exporta `createApp`. Se arregló y se eliminó el test viejo. Commit `4b90e4d` | Comprobar números fijos del seed, para que los tests no dependan de los datos |
+| Cliente React (listado, detalle, formulario, login y registro) | Revisión de integración, semántica, estados y claves de lista, y un recorrido automatizado de 39 comprobaciones en el navegador | La estructura del cliente, `useFetch` y `AuthContext` | Añadimos la etiqueta "Tuya" a petición nuestra | Validar con Zod también en el cliente: duplicaría las reglas de la API |
+
+### Reflexión
+
+La IA nos ahorró sobre todo el trabajo repetitivo: las consultas SQL, los esquemas de validación, la estructura del cliente y las 33 pruebas. Estimamos que nos ahorró aproximadamente la mitad del tiempo.
+
+Lo que más revisión necesitó fue lo que dependía de nuestro repositorio concreto: el nombre de una columna, el nombre de un archivo de tests y el número de usuarios del seed. Aprendimos a no aceptar nada sin ejecutarlo: los errores más útiles salieron de los mensajes reales del servidor.
