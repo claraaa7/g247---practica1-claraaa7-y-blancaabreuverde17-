@@ -1,219 +1,173 @@
-# g247---practica1-claraaa7-y-blancaabreuverde17-
-# Práctica 1 — Foundations API: Blog de recetas
+# Recetas Caseras · Práctica 2 (aplicación web full-stack)
 
-## Integrantes y tema
+Programación de Aplicaciones Web · CUNEF · Grupo G247
+Trabajo en pareja: **Clara López** y **Blanca Abreu**
 
-- **Integrantes:** Clara López y Blanca Abreu.
-- **Tema:** blog de recetas.
-- **Recurso único:** `recipes` (recetas del blog).
+Blog de recetas con API REST en Express y PostgreSQL, autenticación con JWT y cliente en React (Vite).
 
-## Instalación y ejecución
+## Dónde está la Práctica 1
 
-Requiere Node.js 18 o superior.
+La entrega de la P1 está en este mismo repositorio, marcada con la etiqueta `p1-entrega` (commit `27ffc0b394e4ab6440468adce95dd3805c80bfa3`):
 
 ```bash
+git checkout p1-entrega
+```
+
+## Requisitos
+
+- Node.js 18 o superior
+- PostgreSQL 14 o superior (en local)
+
+## Puesta en marcha desde un clon limpio
+
+### 1. Descargar e instalar dependencias
+
+```bash
+git clone <URL-del-repositorio>
+cd <carpeta-del-repositorio>
 npm install
-npm start          # http://localhost:3000
+cd client
+npm install
+cd ..
 ```
 
-Después de arrancar, abre `http://localhost:3000` en el navegador: el mismo servidor sirve la página y la API. Opcionalmente, `npm run dev` reinicia el servidor al guardar cambios. Se puede cambiar el puerto con `PORT=4000 npm start` (en PowerShell: `$env:PORT=4000; npm start`).
+### 2. Configurar PostgreSQL
 
-## El recurso
-
-Cada receta tiene siete campos:
-
-| Campo | Tipo | Reglas |
-|---|---|---|
-| `id` | número entero | Lo genera el servidor (autoincremental). Si el cliente lo envía, se ignora. |
-| `title` | texto | Obligatorio. Se recorta (`trim`), no puede quedar vacío y admite 100 caracteres como máximo. |
-| `prepMinutes` | número | Obligatorio. Entero entre 1 y 600. |
-| `published` | booleano | Obligatorio. `true` = publicada, `false` = borrador. Debe ser un booleano real, no el texto `"true"`. |
-| `category` | valores cerrados | Obligatorio. Uno de: `tapas`, `cuchara`, `frios`, `postres`. |
-| `description` | texto | **Opcional.** Se recorta (`trim`) y admite 500 caracteres como máximo. Si falta en POST o PUT se guarda como `""`. |
-| `ingredients` | lista de textos | **Opcional.** Máximo 30 elementos; cada uno se recorta, no puede estar vacío y admite 100 caracteres como máximo. Si falta en POST o PUT se guarda como `[]`. |
-
-Los campos desconocidos que envíe el cliente se descartan y nunca se guardan.
-
-La validación se implementa con la librería [Zod](https://zod.dev): el esquema de `src/validators/recipeValidator.js` describe los campos de la receta. `z.object()` descarta por defecto las claves no declaradas (por eso `id` y los campos extra no se persisten), `.partial()` genera la versión para PATCH y los errores de Zod se convierten al formato `{ field, message }`.
-
-Ejemplo:
-
-```json
-{
-  "id": 1,
-  "title": "Croquetas de jamón",
-  "description": "La tapa reina: bechamel cremosa por dentro y rebozado crujiente por fuera.",
-  "ingredients": ["50 g de mantequilla", "50 g de harina", "500 ml de leche"],
-  "prepMinutes": 45,
-  "published": true,
-  "category": "tapas"
-}
-```
-
-## Arquitectura
-
-```
-src/
-  server.js                      arranca el servidor (listen)
-  app.js                         configura Express (middlewares, rutas, 404, errores)
-  middleware/logger.js           registra método, URL, status y duración
-  routes/recipes.js              solo asocia método + ruta con una función del controlador
-  controllers/recipeController.js  lógica HTTP: filtros, status codes, respuestas
-  validators/recipeValidator.js  validateRecipe(body, { partial }), hecho con Zod
-  data/store.js                  almacenamiento en memoria (módulo sustituible)
-public/                          cliente web (HTML, CSS y JS vanilla)
-AI/                              componente de IA agéntica (tester agent)
-```
-
-- Las **rutas** son ligeras: no contienen lógica.
-- El **controlador** nunca toca el array de datos: solo llama a las funciones de `store.js`.
-- El **almacenamiento** está detrás de un módulo con una interfaz pequeña (`findAll`, `findById`, `create`, `replace`, `update`, `remove`). Sustituir la memoria por una base de datos solo exige reescribir ese archivo.
-- `app.js` exporta la aplicación sin llamar a `listen`; `server.js` es quien la arranca.
-
-## API: endpoints
-
-Base: `http://localhost:3000`. Todas las respuestas con cuerpo son JSON.
-
-| Método | Ruta | Parámetros de consulta | Respuestas correctas | Respuestas de error |
-|---|---|---|---|---|
-| GET | `/recipes` | `search`, `published`, `category`, `sort`, `order`, `limit`, `offset` | `200` + array de recetas (cabecera `X-Total-Count`) | — (los parámetros incorrectos se ignoran) |
-| POST | `/recipes` | — | `201` + receta creada + cabecera `Location` | `400` validación o JSON mal formado |
-| GET | `/recipes/stats` | — | `200` + resumen | — |
-| GET | `/recipes/:id` | — | `200` + receta | `404` si no existe o el id no es un entero positivo |
-| PUT | `/recipes/:id` | — | `200` + receta sustituida | `404` no existe · `400` validación |
-| PATCH | `/recipes/:id` | — | `200` + receta actualizada | `404` no existe · `400` validación |
-| DELETE | `/recipes/:id` | — | `204` sin cuerpo | `404` si no existe |
-| cualquier otra | cualquier otra (salvo los archivos de `public/`, p. ej. `/`) | — | — | `404` `{ "error": "..." }` |
-
-En `PUT` y `PATCH`, si el id no existe se responde `404` **antes** de validar el cuerpo.
-
-Formatos de error:
-
-- Validación (400): `{ "errors": [ { "field": "...", "message": "..." }, ... ] }` con **todas** las incidencias a la vez.
-- Resto de errores (404, 413, 500): `{ "error": "mensaje" }`. El 500 nunca incluye trazas; se registran solo en la consola del servidor.
-
-### Consulta de la colección: `GET /recipes`
-
-Todos los parámetros son opcionales y combinables.
-
-| Parámetro | Valores | Efecto |
-|---|---|---|
-| `search` | texto | Busca de forma parcial, sin distinguir mayúsculas (pero sí acentos: `jamon` no encuentra «jamón»), en `title` (no busca en `description` ni en `ingredients`). |
-| `published` | `true` \| `false` | Filtra por el campo booleano. |
-| `category` | `tapas` \| `cuchara` \| `frios` \| `postres` | Filtra por categoría. |
-| `sort` | `id` (por defecto) \| `title` \| `prepMinutes` | Campo de ordenación. |
-| `order` | `asc` (por defecto) \| `desc` | Sentido de la ordenación. |
-| `limit` | entero ≥ 1 | Máximo de resultados (por defecto, sin límite). |
-| `offset` | entero ≥ 0 | Resultados que se saltan (por defecto, 0). |
-
-La cabecera `X-Total-Count` indica el total de resultados **antes** de aplicar `limit` y `offset`.
-
-**Política de parámetros desconocidos o mal formados: se ignoran.** El servidor nunca se detiene ni responde 400 por ellos: un parámetro desconocido (`?foo=1`) no hace nada y uno con valor inválido (`?limit=abc`, `?sort=hack`, `?published=maybe`, `?category=nope`) se trata como si no estuviera y se aplica el valor por defecto. Esto incluye parámetros repetidos o con forma de objeto (`?limit=1&limit=2`, `?search[a]=1`).
-
-### `GET /recipes/stats`
-
-Se calcula en cada petición a partir de los datos actuales; no se guarda en ningún sitio. Si no hay recetas, averagePrepMinutes vale null. La ruta está declarada **antes** de `/:id` para que Express no interprete `stats` como un id.
-
-### Ejemplos de petición y respuesta
+Crear una base de datos vacía llamada `recetas`:
 
 ```bash
-# Listar publicadas que contengan "ta", ordenadas por minutos de mayor a menor
-curl -i "http://localhost:3000/recipes?search=ta&published=true&sort=prepMinutes&order=desc"
-# 200 + X-Total-Count: 3
-# → [ {"id":3,"title":"Potaje de garbanzos y espinacas","prepMinutes":70,...}, {"id":1,"title":"Croquetas de jamón",...}, {"id":2,"title":"Patatas bravas",...} ]
-
-# Crear (el id y los campos extra se ignoran)
-curl -i -X POST http://localhost:3000/recipes -H "Content-Type: application/json" \
-  -d '{"id":99,"title":"Tortilla de patatas","description":"Clasica","ingredients":["huevos","patatas"],"prepMinutes":45,"published":true,"category":"tapas","extra":"x"}'
-# 201 Created
-# Location: /recipes/9
-# {"id":9,"description":"Clasica","ingredients":["huevos","patatas"],"title":"Tortilla de patatas","prepMinutes":45,"published":true,"category":"tapas"}
-
-# Crear con datos inválidos
-curl -i -X POST http://localhost:3000/recipes -H "Content-Type: application/json" \
-  -d '{"title":"","prepMinutes":1000,"published":"si","category":"otra","ingredients":"huevos"}'
-# 400 Bad Request
-# {"errors":[
-#   {"field":"title","message":"title no puede estar vacío"},
-#   {"field":"prepMinutes","message":"prepMinutes debe estar entre 1 y 600"},
-#   {"field":"published","message":"published debe ser true o false"},
-#   {"field":"ingredients","message":"ingredients debe ser una lista de textos"},
-#   {"field":"category","message":"category debe ser uno de: tapas, cuchara, frios, postres"}]}
-
-# Sustituir (PUT: los cuatro campos obligatorios; description e ingredients se vacían si no se envían)
-curl -i -X PUT http://localhost:3000/recipes/9 -H "Content-Type: application/json" \
-  -d '{"title":"Tortilla española","prepMinutes":50,"published":false,"category":"tapas"}'
-# 200 → {"id":9,"description":"","ingredients":[],"title":"Tortilla española","prepMinutes":50,"published":false,"category":"tapas"}
-
-# Actualizar un campo (PATCH)
-curl -i -X PATCH http://localhost:3000/recipes/9 -H "Content-Type: application/json" -d '{"published":true,"description":"Con cebolla"}'
-# 200 → {"id":9,"description":"Con cebolla","ingredients":[],"title":"Tortilla española","prepMinutes":50,"published":true,"category":"tapas"}
-
-# Estadísticas
-curl -i http://localhost:3000/recipes/stats
-# 200 → {"total":8,"published":6,"unpublished":2,"averagePrepMinutes":56.9,
-#        "byCategory":{"tapas":2,"cuchara":2,"frios":2,"postres":2}}
-
-# Eliminar
-curl -i -X DELETE http://localhost:3000/recipes/9
-# 204 No Content (sin cuerpo)
-
-# No encontrado
-curl -i http://localhost:3000/recipes/999
-# 404 → {"error":"Receta no encontrada"}
+psql -U postgres -c "CREATE DATABASE recetas;"
 ```
 
-Los ejemplos están escritos para bash/macOS/Linux. En PowerShell hay que usar `curl.exe` y pasar el cuerpo por la entrada estándar: `'{"published":true}' | curl.exe -i -X PATCH http://localhost:3000/recipes/9 -H "Content-Type: application/json" -d "@-"`.
+Copiar el archivo de ejemplo de variables de entorno y editarlo:
 
-El PATCH sin ningún campo válido (por ejemplo `{}` o solo campos desconocidos) responde `400` con `{"field":"body","message":"Debe enviar al menos un campo válido para actualizar"}`.
+```bash
+cp .env.example .env        # en PowerShell: Copy-Item .env.example .env
+```
 
+| Variable | Qué es | Ejemplo |
+|---|---|---|
+| `DATABASE_URL` | Conexión a PostgreSQL | `postgres://postgres:TU_PASSWORD@localhost:5432/recetas` |
+| `JWT_SECRET` | Texto largo y secreto para firmar los tokens | una cadena aleatoria de 32 o más caracteres |
+| `PORT` | Puerto de la API (opcional) | `3000` |
 
-## Pruebas automáticas
+El archivo `.env` no se sube al repositorio. `.env.example` sí, sin secretos.
 
-Hay 22 pruebas con [Jest](https://jestjs.io) y [Supertest](https://github.com/ladjs/supertest) en `tests/recipes.test.js`. Importan `src/app.js` (la aplicación sin `listen`), así que no necesitan el servidor arrancado ni ocupan ningún puerto.
+### 3. Crear las tablas y cargar los datos
+
+```bash
+npm run migrate    # aplica las migraciones de db/migrations en orden
+npm run seed       # vacía las tablas y carga 2 usuarios y 26 recetas
+```
+
+`npm run seed` se puede repetir cuando se quiera: reinicia los datos de demostración.
+
+### 4. Arrancar la API (terminal 1)
+
+```bash
+npm start
+```
+
+Debe mostrar `API escuchando en http://localhost:3000`.
+
+### 5. Arrancar el cliente (terminal 2)
+
+```bash
+cd client
+npm run dev
+```
+
+Abrir **http://localhost:5173**. Vite reenvía las peticiones `/api/...` a la API (puerto 3000), así que no hace falta configurar CORS.
+
+### Credenciales de demostración
+
+| Rol | Correo | Contraseña |
+|---|---|---|
+| Administrador | `admin@recetas.com` | `Admin1234` |
+| Usuario | `user@recetas.com` | `User1234` |
+
+También se puede crear una cuenta nueva en `/register` (siempre con rol de usuario).
+
+### Pruebas
 
 ```bash
 npm test
 ```
 
-Cubren: listado con filtros, orden y paginación; ids válidos e inválidos; estadísticas; creación (201, `Location`, id del servidor, campos extra descartados); validación con todas las incidencias; JSON mal formado; diferencia entre PUT y PATCH; DELETE (204 y 404) y rutas inexistentes. Cada prueba carga una copia nueva de la aplicación para partir siempre de las 8 recetas iniciales.
+Ejecuta 33 pruebas (Jest y Supertest) contra la API y PostgreSQL. **Al empezar recargan los datos del seed**, así que borran lo que se haya creado a mano.
 
-## Contenido estático
+## Estructura
 
-La carpeta `public/` se sirve con `express.static` en `src/app.js`, **antes** de montar el router de la API y después de `express.json()` y del logger. Se hace así para que la página y la API compartan origen (`http://localhost:3000`): el cliente llama a `fetch('/recipes')` con una ruta relativa y no hace falta configurar CORS.
+```
+db/                  migraciones SQL numeradas, migrate.js, seed.js y migration-notes.md
+src/
+  models/            acceso a PostgreSQL (la base de datos se inyecta)
+  mappers/           traducción camelCase (API) ↔ snake_case (base de datos)
+  validators/        esquemas de Zod
+  middleware/        validate, autenticación JWT, logger
+  controllers/       lógica de cada endpoint
+  routes/            rutas de /auth y /recipes
+  app.js, server.js  creación de la app y arranque
+client/              aplicación React (Vite)
+tests/               pruebas de la API
+AI/                  agents.md y review-log.md
+```
 
-## ¿Por qué el filtrado se hace en el servidor?
+## Contrato HTTP
 
-- **Menos datos por la red:** el navegador recibe solo las recetas que coinciden, no toda la colección.
-- **Escala:** con miles de recetas, descargarlas todas para filtrarlas en el cliente sería lento y costoso.
-- **Una sola fuente de verdad:** las reglas de búsqueda, filtrado y ordenación viven en un único sitio y funcionan igual para el navegador, `curl` o cualquier otro cliente.
-- **Permite paginar** (`limit`/`offset`), algo que no se puede hacer bien si el cliente solo tiene una parte de los datos.
+Los errores de validación responden `400` con `{ "errors": [{ "field": "...", "message": "..." }] }`. El resto de errores, con `{ "error": "mensaje" }`. Las rutas protegidas llevan la cabecera `Authorization: Bearer <token>`.
 
-El cliente únicamente construye la consulta (`URLSearchParams`) a partir de los controles de la página.
+### Autenticación
 
-## PUT vs PATCH
+| Método y ruta | Descripción | Respuestas |
+|---|---|---|
+| `POST /auth/register` | `{ email, password }` (contraseña de 8 a 72 caracteres) | `201 { id, email }`, `400`, `409` (correo repetido) |
+| `POST /auth/login` | `{ email, password }` | `200 { token, user: { id, email, role } }`, `401` |
+| `GET /auth/me` | Usuario del token | `200`, `401` |
 
-- **PUT** sustituye la receta **completa**: exige los cuatro campos obligatorios (`title`, `prepMinutes`, `published`, `category`) con validación completa. Si falta alguno, responde 400. Los opcionales (`description`, `ingredients`) que no se envíen se **vacían** (`""` y `[]`), porque lo que se envía sustituye a lo anterior. Es idempotente: repetir la misma petición deja el mismo resultado.
-- **PATCH** actualiza **solo los campos recibidos**: el resto se conserva y la validación es parcial (solo se validan los campos presentes).
+La contraseña se guarda con bcrypt (coste 10). El token caduca a las 2 horas.
 
-En el cliente:
-- **Editar** (botón «Editar» + formulario) usa **PUT**, porque el formulario siempre envía todos los campos.
-- **Publicar / Despublicar** (botón de cada fila) usa **PATCH**, porque solo cambia el campo `published`.
+### Recetas
 
-## Cliente web
+| Método y ruta | Quién | Respuestas |
+|---|---|---|
+| `GET /recipes` | Cualquiera (token opcional) | `200 { page, limit, total, items }`, `400` (page o limit inválidos), `401` (token inválido) |
+| `GET /recipes/mine` | Con sesión | Las del usuario, también borradores. Mismos parámetros que el listado |
+| `GET /recipes/stats` | Cualquiera (token opcional) | `200 { total, published, averagePrepMinutes, byCategory }` con el mismo alcance que el listado |
+| `GET /recipes/:id` | Cualquiera (token opcional) | `200`, `400` (id mal formado), `404` |
+| `POST /recipes` | Con sesión | `201` con cabecera `Location`, `400`, `401` |
+| `PUT /recipes/:id` | Dueño o administrador | Sustituye la receta entera. `200`, `400`, `401`, `403`, `404` |
+| `PATCH /recipes/:id` | Dueño o administrador | Cambia solo los campos enviados (al menos uno). `200`, `400`, `401`, `403`, `404` |
+| `DELETE /recipes/:id` | Dueño o administrador | `204`, `401`, `403`, `404` |
 
-Una única página (`public/index.html`) con HTML semántico, CSS propio y JavaScript vanilla (sin frameworks):
+Parámetros del listado: `page` (≥ 1, por defecto 1), `limit` (1 a 100, por defecto 10), `search` (por título), `category`, `published`, `sort` (`id`, `title` o `prepMinutes`) y `order` (`asc` o `desc`). Los demás valores mal formados se ignoran. La respuesta incluye también la cabecera `X-Total-Count`.
 
-- Listado y formulario de creación; botones de editar, publicar/despublicar y eliminar en cada fila.
-- La descripción y los ingredientes se escriben en dos `textarea` (los ingredientes, **uno por línea**: el JS los convierte en la lista que espera la API) y se muestran en la columna «Detalle» con un desplegable.
-- La interfaz se actualiza sin recargar la página.
-- Indicador «Cargando…» mientras haya peticiones en curso.
-- Mensaje de error legible (conexión o error del servidor) y estado explícito de lista vacía.
-- Buscador, filtros (estado y categoría) y ordenación que se envían como consulta a la API.
-- Validación inicial en el cliente y errores del `400` mostrados junto a cada campo.
-- Se comprueba `response.ok` porque `fetch` no rechaza la promesa con un 404 o 500.
-- El HTML y el CSS parten de los archivos del curso (`index.html` y `styles.css`): navegación con Flexbox, maquetación con Grid (contenido principal + barra lateral «Antes de cocinar»), foco visible y un breakpoint responsive a 700 px, en el que la barra lateral pasa debajo y la tabla se convierte en tarjetas apiladas.
+Receta: `{ id, title, description, ingredients, prepMinutes, category, published, ownerId, createdAt }`. Categorías: `tapas`, `cuchara`, `frios`, `postres`.
 
-## Componente de IA agéntica
+Visibilidad: sin sesión solo se ven las recetas publicadas; un usuario ve las publicadas y las suyas (también borradores); el administrador ve todas. El listado, su `total` y `/stats` usan siempre el mismo alcance. Un borrador ajeno responde `404`.
 
-Ver la carpeta [`AI/`](AI/): `agents.md` (configuración del tester agent, contrato y comprobaciones) y `review-log.md` (revisión crítica de lo que devolvió el agente).
+Orden de las comprobaciones al modificar: sin token `401`, receta inexistente `404`, receta de otro usuario `403` y, por último, cuerpo inválido `400`.
+
+## Qué cambió respecto a P1
+
+- **Persistencia:** las recetas pasan de un array en memoria a **PostgreSQL**, con migraciones numeradas y un seed. Detalle en `db/migration-notes.md`.
+- **Usuarios y permisos:** registro, login con **JWT** y roles (`user` y `admin`). Las escrituras exigen sesión y solo el dueño o el administrador modifican o borran.
+- **Contrato del listado:** `GET /recipes` devuelve `{ page, limit, total, items }` y no un array. La búsqueda, los filtros, el orden y la paginación se hacen en SQL.
+- **Receta:** dos campos nuevos, `ownerId` y `createdAt`.
+- **Endpoints nuevos:** `/auth/register`, `/auth/login`, `/auth/me` y `/recipes/mine`. `/recipes/stats` añade `byCategory`.
+- **Validación:** esquemas de **Zod** con un error por campo. `PATCH` con el cuerpo vacío devuelve `400`, igual que un `id` mal formado.
+- **Arquitectura:** capas `models`, `mappers`, `validators`, `middleware`, `controllers` y `routes`. La aplicación se crea con `createApp(models)`, que permite inyectar la base de datos.
+- **Cliente:** el cliente de JavaScript de la P1 (carpeta `public/`) se sustituye por una aplicación **React con Vite** en `client/`: listado con búsqueda, filtros y paginación en servidor, detalle, formulario de crear y editar con los errores junto a cada campo, login, registro, rutas protegidas y página 404.
+- **Configuración:** `DATABASE_URL` y `JWT_SECRET` por variables de entorno (`.env.example`).
+
+## Cliente (React)
+
+- **Peticiones:** un único módulo, `client/src/api/request.js`, añade el token y, si la API responde 401, cierra la sesión.
+- **Sesión:** `AuthContext` guarda el usuario y el JWT en `localStorage` y recupera la sesión al recargar con `GET /auth/me`.
+- **Datos:** el hook `useFetch` se usa en el listado, el detalle y el formulario de edición, y descarta las respuestas obsoletas.
+- **Estados:** todas las pantallas que cargan datos muestran cargando, error (con *Reintentar*), vacío y éxito.
+- **Estilos:** un único archivo, `client/src/styles.css`, con foco visible y adaptación a pantallas estrechas.
+
+## Uso de IA
+
+Los agentes que se han usado están descritos en `AI/agents.md` y el registro de lo que se pidió, se comprobó, se aceptó, se corrigió y se descartó está en `AI/review-log.md`.
