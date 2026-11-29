@@ -7,9 +7,9 @@ CREATE TABLE recipes (
   prep_minutes INTEGER NOT NULL CHECK (prep_minutes BETWEEN 1 AND 600),
   published    BOOLEAN NOT NULL,
   category     TEXT NOT NULL CHECK (category IN ('tapas', 'cuchara', 'frios', 'postres')),
-  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  owner_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_recipes_user_id ON recipes(user_id);
+CREATE INDEX idx_recipes_owner_id ON recipes(owner_id);
 CREATE INDEX idx_recipes_category ON recipes(category);
