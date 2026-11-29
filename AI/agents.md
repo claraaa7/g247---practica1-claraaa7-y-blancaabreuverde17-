@@ -287,3 +287,55 @@ El estado era de 17 recetas (ids 1 a 17).
 - **D10. Media con lista vacía.** Con 0 recetas, `averagePrepMinutes` es `null`. El contrato no dice qué valor usar (podría esperarse 0). `null` evita un NaN y es una decisión razonable.
 
 El agente indica además que todos los datos de prueba se crearon y borraron solo a través de la API, y que no leyó ni modificó ningún archivo del sistema.
+
+
+---
+
+## Práctica 2
+
+### Agente tester (continuación de la P1)
+
+**Rol.** Comprueba la API como *caja negra* desde el contrato HTTP, sin apoyarse en el código de los controladores. Su trabajo es intentar romper el contrato: permisos, validación, paginación y datos inválidos.
+
+**Entradas que recibe.**
+- El contrato de la API: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, y `GET/POST/PUT/PATCH/DELETE /recipes`, con sus códigos (200, 201, 204, 400, 401, 403, 404, 409).
+- Las reglas de permisos: sin sesión solo se leen recetas publicadas; un usuario ve las publicadas y las suyas (también borradores); solo el dueño o el administrador modifican y borran; el administrador ve todo.
+- El formato de lista `{ page, limit, total, items }` (page ≥ 1, limit entre 1 y 100) y los errores de validación `{ errors: [{ field, message }] }`.
+- La configuración: `DATABASE_URL`, `JWT_SECRET` y las credenciales del seed (`admin@recetas.com` / `Admin1234` como administrador y `user@recetas.com` / `User1234` como usuario ordinario).
+
+**Qué comprueba (casos por rol).**
+
+| Rol | Casos |
+|---|---|
+| Sin sesión | lectura solo de publicadas; 401 en POST, PUT, PATCH y DELETE; detalle de un borrador → 404; token manipulado, caducado o con otro esquema → 401 |
+| Usuario dueño | crea (el propietario sale de la sesión, aunque envíe `ownerId`), edita y borra lo suyo; ve sus borradores; `/recipes/mine` |
+| Otro usuario | 403 al modificar o borrar recetas ajenas; no ve borradores ajenos |
+| Administrador | ve todo; edita y borra cualquier receta sin cambiar su propietario |
+
+Además: registro (201 sin hash en la respuesta, 409 con el correo repetido incluso con otras mayúsculas, no se puede registrarse como administrador), hash bcrypt con coste ≥ 10, login con el mismo 401 para correo y contraseña erróneos, validación Zod con una incidencia por campo, diferencia entre PUT y PATCH, JSON mal formado → 400, id mal formado → 400, id inexistente → 404, búsqueda con comodines y con intento de inyección SQL, orden por una lista blanca, y que el `total` se calcula sobre el conjunto filtrado antes de paginar.
+
+**Salida.** La suite `tests/api.test.js` (33 pruebas con Jest y Supertest, `npm test`). No dependen de los datos concretos del seed: los totales esperados se calculan con una consulta SQL, y cada prueba borra lo que crea.
+
+**Revisión de los resultados (humana).** Ejecutamos la suite varias veces seguidas para confirmar que el resultado no depende del orden ni deja datos sueltos. Los fallos de la primera versión (ver `AI/review-log.md`) se corrigieron en la propia suite, no relajando las comprobaciones.
+
+**Límites.** No cubre concurrencia ni rendimiento. La caducidad del token se prueba con un token firmado ya caducado, no esperando dos horas. Tampoco prueba la interfaz.
+
+### Agente de UX/UI (nuevo)
+
+**Rol.** Propone el JSX y el CSS de las vistas del cliente React: listado, detalle, formulario de crear y editar, login y registro.
+
+**Entradas que recibe.**
+- Los requisitos del cliente de la práctica (listado con búsqueda, filtros y paginación en servidor, detalle, formulario, login, 404, rutas protegidas, estados de carga, error, vacío y éxito).
+- El contrato de la API y el formato de errores por campo.
+- La identidad visual de la P1 (paleta cálida, tipografías Fraunces, Quicksand y Caveat, imágenes SVG de las recetas).
+- Restricciones: un único archivo de CSS plano, sin librerías de componentes, peticiones solo a través de un módulo central, y un hook de datos reutilizable.
+
+**Salida.** Las vistas de `client/src/pages/` y los componentes de `client/src/components/`, más `client/src/styles.css`.
+
+**Criterios con los que revisamos su propuesta.**
+1. **Integración:** usa `useFetch`, el módulo `request.js` y `AuthContext`, sin hacer `fetch` por su cuenta ni duplicar lógica.
+2. **Semántica:** `h1` por pantalla, `label` asociado a cada campo, `aria-invalid` y mensajes de error enlazados con `aria-describedby`, `nav` con nombre, `role="status"` y `role="alert"`, y foco visible.
+3. **Estados de la interfaz:** cada pantalla que carga datos muestra cargando, error (con *Reintentar*), vacío y éxito.
+4. **Claves de lista:** `key={recipe.id}` y no el índice, para que React no mezcle elementos al cambiar de página o de filtro.
+
+**Límites.** No sustituye una revisión de accesibilidad con herramientas ni pruebas en varios navegadores.
