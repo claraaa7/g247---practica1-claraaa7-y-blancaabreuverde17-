@@ -1,106 +1,69 @@
 'use strict';
-
+// Esquemas de Zod para recetas y para la consulta del listado.
 const { z } = require('zod');
 
 const CATEGORIES = ['tapas', 'cuchara', 'frios', 'postres'];
-const TITLE_MAX = 100;
-const MINUTES_MIN = 1;
-const MINUTES_MAX = 600;
-const DESCRIPTION_MAX = 500;
-const INGREDIENTS_MAX = 30;
-const INGREDIENT_MAX = 100;
 
-// Mensaje distinto si el campo falta (undefined) o si llega con un tipo incorrecto.
-const typeError = (field, expected) => ({
-  error: (issue) => (issue.input === undefined ? `${field} es obligatorio` : `${field} debe ser ${expected}`),
-});
-
-// Esquema de Zod: describe la forma válida de una receta.
-// Por defecto z.object() DESCARTA las claves que no declara (id, hack, ...),
-// así que los campos desconocidos y el id del cliente nunca llegan al resultado.
-const recipeSchema = z.object({
+const shape = {
   title: z
-    .string(typeError('title', 'un texto'))
+    .string({ error: 'El título es obligatorio y debe ser texto.' })
     .trim()
-    .min(1, 'title no puede estar vacío')
-    .max(TITLE_MAX, `title no puede superar ${TITLE_MAX} caracteres`),
-
+    .min(1, 'El título no puede estar vacío.')
+    .max(100, 'El título admite como máximo 100 caracteres.'),
   prepMinutes: z
-    .number(typeError('prepMinutes', 'un número'))
-    .int('prepMinutes debe ser un número entero')
-    .min(MINUTES_MIN, `prepMinutes debe estar entre ${MINUTES_MIN} y ${MINUTES_MAX}`)
-    .max(MINUTES_MAX, `prepMinutes debe estar entre ${MINUTES_MIN} y ${MINUTES_MAX}`),
-
-  published: z.boolean(typeError('published', 'true o false')),
-
-  // description e ingredients son OPCIONALES (aunque estén en POST/PUT): si faltan, se guardan vacíos.
+    .number({ error: 'Los minutos son obligatorios y deben ser un número.' })
+    .int('Los minutos deben ser un número entero.')
+    .min(1, 'Los minutos deben estar entre 1 y 600.')
+    .max(600, 'Los minutos deben estar entre 1 y 600.'),
+  category: z.enum(CATEGORIES, { error: `La categoría debe ser una de: ${CATEGORIES.join(', ')}.` }),
+  published: z.boolean({ error: 'published debe ser un booleano (true o false).' }),
   description: z
-    .string({ error: 'description debe ser un texto' })
+    .string({ error: 'La descripción debe ser texto.' })
     .trim()
-    .max(DESCRIPTION_MAX, `description no puede superar ${DESCRIPTION_MAX} caracteres`)
-    .optional(),
-
+    .max(500, 'La descripción admite como máximo 500 caracteres.'),
   ingredients: z
     .array(
-      z
-        .string({ error: 'ingredients debe ser una lista de textos' })
-        .trim()
-        .min(1, 'ingredients no puede tener elementos vacíos')
-        .max(INGREDIENT_MAX, `cada ingrediente admite como máximo ${INGREDIENT_MAX} caracteres`),
-      { error: 'ingredients debe ser una lista de textos' },
+      z.string({ error: 'Cada ingrediente debe ser texto.' }).trim().min(1, 'Un ingrediente no puede estar vacío.').max(100, 'Cada ingrediente admite como máximo 100 caracteres.'),
+      { error: 'Los ingredientes deben ser una lista de textos.' },
     )
-    .max(INGREDIENTS_MAX, `ingredients admite como máximo ${INGREDIENTS_MAX} elementos`)
-    .optional(),
+    .max(30, 'Se admiten como máximo 30 ingredientes.'),
+};
 
-  category: z.enum(CATEGORIES, {
-    error: (issue) =>
-      issue.input === undefined
-        ? 'category es obligatorio'
-        : `category debe ser uno de: ${CATEGORIES.join(', ')}`,
-  }),
+// Validación COMPLETA (POST y PUT): título, minutos, categoría y publicada son obligatorios;
+// descripción e ingredientes son opcionales (si faltan, el mapper pone "" y []).
+// z.object descarta los campos que no declara (id, ownerId, extras...).
+const recipeSchema = z.object({
+  title: shape.title,
+  prepMinutes: shape.prepMinutes,
+  category: shape.category,
+  published: shape.published,
+  description: shape.description.optional(),
+  ingredients: shape.ingredients.optional(),
 });
 
-// Para PATCH: el mismo esquema con todos los campos opcionales.
-const recipePartialSchema = recipeSchema.partial();
+// Validación PARCIAL (PATCH): los mismos campos y reglas, pero todos opcionales, y al menos uno.
+const recipePatchSchema = z
+  .object(shape)
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, { error: 'Envía al menos un campo válido para modificar.' });
 
-/**
- * Valida el cuerpo de una petición.
- *  - partial = false (POST, PUT): todos los campos son obligatorios.
- *  - partial = true  (PATCH): solo se validan los campos presentes.
- *
- * Devuelve { errors, data }:
- *  - errors: TODAS las incidencias, como { field, message } (una por campo).
- *  - data: solo los campos conocidos y ya validados/limpios (title sin espacios sobrantes).
- */
-function validateRecipe(body, { partial = false } = {}) {
-  const result = (partial ? recipePartialSchema : recipeSchema).safeParse(body);
+// Consulta del listado (req.query). page y limit se validan (400 si no son válidos);
+// el resto de parámetros, si están mal formados, se ignoran como en P1.
+const intParam = (min, max, message) =>
+  z
+    .string()
+    .regex(/^\d+$/, message)
+    .transform(Number)
+    .pipe(z.number().int().min(min, message).max(max, message));
 
-  if (!result.success) {
-    const seen = new Set();
-    const errors = [];
-    for (const issue of result.error.issues) {
-      // Si el cuerpo no es un objeto, el path está vacío: se informa como "body".
-      const field = issue.path.length > 0 ? String(issue.path[0]) : 'body';
-      const message = field === 'body' ? 'El cuerpo debe ser un objeto JSON' : issue.message;
-      // Una sola incidencia por campo (la primera), para que el cliente muestre un mensaje claro.
-      if (!seen.has(field)) {
-        seen.add(field);
-        errors.push({ field, message });
-      }
-    }
-    return { errors, data: {} };
-  }
+const listQuerySchema = z.object({
+  page: intParam(1, 1000000, 'page debe ser un entero mayor o igual que 1.').default(1),
+  limit: intParam(1, 100, 'limit debe ser un entero entre 1 y 100.').default(10),
+  search: z.string().trim().max(100).optional().catch(undefined),
+  published: z.enum(['true', 'false']).transform((v) => v === 'true').optional().catch(undefined),
+  category: z.enum(CATEGORIES).optional().catch(undefined),
+  sort: z.enum(['id', 'title', 'prepMinutes']).optional().catch(undefined),
+  order: z.enum(['asc', 'desc']).optional().catch(undefined),
+});
 
-  if (partial && Object.keys(result.data).length === 0) {
-    return {
-      errors: [{ field: 'body', message: 'Debe enviar al menos un campo válido para actualizar' }],
-      data: {},
-    };
-  }
-
-  // En POST y PUT (el recurso entero) los campos opcionales que falten se guardan vacíos.
-  const data = partial ? result.data : { description: '', ingredients: [], ...result.data };
-  return { errors: [], data };
-}
-
-module.exports = { validateRecipe, CATEGORIES, TITLE_MAX, MINUTES_MIN, MINUTES_MAX, DESCRIPTION_MAX, INGREDIENTS_MAX };
+module.exports = { recipeSchema, recipePatchSchema, listQuerySchema, CATEGORIES };

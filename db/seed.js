@@ -97,7 +97,7 @@ async function main() {
 
     for (const [owner, title, category, minutes, published, description, ingredients] of RECIPES) {
       await client.query(
-        `INSERT INTO recipes (title, description, ingredients, prep_minutes, published, category, user_id)
+        `INSERT INTO recipes (title, description, ingredients, prep_minutes, published, category, owner_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [title, description, ingredients, minutes, published, category, ids[owner]],
       );

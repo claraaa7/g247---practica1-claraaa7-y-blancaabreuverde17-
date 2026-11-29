@@ -1,19 +1,26 @@
 'use strict';
-
 const express = require('express');
-const controller = require('../controllers/recipeController');
+const { validate } = require('../middleware/validate');
+const { authenticate, optionalAuth } = require('../middleware/auth');
+const { recipeSchema, recipePatchSchema, listQuerySchema } = require('../validators/recipeValidator');
 
-const router = express.Router();
+function createRecipesRouter(c) {
+  const router = express.Router();
 
-router.get('/', controller.list);
-router.post('/', controller.create);
+  // Lecturas: públicas, pero si llega un token se usa para decidir qué recetas se ven.
+  router.get('/', optionalAuth, validate(listQuerySchema, 'query'), c.list);
+  // /stats y /mine van ANTES de /:id; si no, Express interpretaría "stats" como un id.
+  router.get('/stats', optionalAuth, c.stats);
+  router.get('/mine', authenticate, validate(listQuerySchema, 'query'), c.listMine);
+  router.get('/:id', optionalAuth, c.parseId, c.getOne);
 
-// IMPORTANTE: /stats va ANTES de /:id; si no, Express trataría "stats" como un id.
-router.get('/stats', controller.stats);
+  // Escrituras: exigen sesión (401). Orden: sesión -> existe y es tuya (404/403) -> cuerpo válido (400).
+  router.post('/', authenticate, validate(recipeSchema), c.create);
+  router.put('/:id', authenticate, c.parseId, c.loadForWrite, validate(recipeSchema), c.replace);
+  router.patch('/:id', authenticate, c.parseId, c.loadForWrite, validate(recipePatchSchema), c.patch);
+  router.delete('/:id', authenticate, c.parseId, c.loadForWrite, c.remove);
 
-router.get('/:id', controller.getOne);
-router.put('/:id', controller.replace);
-router.patch('/:id', controller.patch);
-router.delete('/:id', controller.remove);
+  return router;
+}
 
-module.exports = router;
+module.exports = { createRecipesRouter };
