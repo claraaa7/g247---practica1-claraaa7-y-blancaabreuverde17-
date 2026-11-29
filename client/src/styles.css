@@ -1,0 +1,488 @@
+/* ===========================================================================
+   Estilos del cliente (un único archivo, CSS plano). Misma paleta, tipografía y
+   detalles que la P1: crema, terracota, mostaza y oliva; Fraunces + Quicksand.
+   =========================================================================== */
+
+:root {
+  --crema: #fbf3e6;
+  --papel: #fffaf2;
+  --tinta: #3b2418;
+  --terracota: #b5441f;
+  --terracota-osc: #8f3416;
+  --mostaza: #e2a72e;
+  --oliva: #3f6b2f;
+  --linea: #ead9c1;
+  --error: #a4221b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Quicksand', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  font-weight: 500;
+  color: var(--tinta);
+  background-color: var(--crema);
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+  line-height: 1.2;
+}
+
+a {
+  color: var(--terracota-osc);
+}
+
+/* Foco visible para quien navega con teclado */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--terracota);
+  outline-offset: 2px;
+}
+
+/* ---------- Cabecera, navegación y pie ---------- */
+
+.site-header {
+  position: relative;
+  min-height: 220px;
+  padding: 2rem 1rem;
+  color: #fff;
+  background-color: #4a2a17;
+  background:
+    linear-gradient(90deg, rgba(43, 20, 8, 0.78) 0%, rgba(43, 20, 8, 0.3) 60%, rgba(43, 20, 8, 0) 100%),
+    url('/img/hero.svg') center / cover no-repeat #4a2a17;
+}
+
+.site-header::after,
+.site-footer::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 16px;
+  background: url('/img/gingham.svg') repeat-x;
+  background-size: 32px 32px;
+}
+
+.site-header::after {
+  bottom: 0;
+}
+
+.site-title {
+  display: block;
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(2.2rem, 5.5vw, 3.4rem);
+  color: #fff;
+  text-decoration: none;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.tagline {
+  margin: 0.2rem 0 0;
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-size: 1.9rem;
+  color: #ffe2a8;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+.main-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--papel);
+  border-bottom: 1px solid var(--linea);
+}
+
+.main-nav a {
+  font-weight: 700;
+  color: var(--tinta);
+  text-decoration: none;
+  padding: 0.25rem 0.1rem;
+  border-bottom: 3px solid transparent;
+}
+
+.main-nav a:hover,
+.main-nav a.active {
+  color: var(--terracota);
+  border-bottom-color: var(--mostaza);
+}
+
+.nav-spacer {
+  flex: 1;
+}
+
+.nav-user {
+  font-size: 0.95rem;
+}
+
+.badge-admin {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  background-color: var(--terracota);
+}
+
+main {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+}
+
+.site-footer {
+  position: relative;
+  margin-top: 1rem;
+  padding: 2.2rem 1rem 1.2rem;
+  text-align: center;
+  background-color: var(--tinta);
+  color: #f3e9da;
+}
+
+.site-footer::before {
+  top: 0;
+}
+
+/* ---------- Tarjetas y formularios ---------- */
+
+.card {
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1.5rem;
+  background-color: var(--papel);
+  border: 1px solid var(--linea);
+  border-top: 6px solid var(--oliva);
+  border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(91, 52, 25, 0.08);
+}
+
+.card.narrow {
+  max-width: 28rem;
+  margin-left: auto;
+  margin-right: auto;
+  border-top-color: var(--terracota);
+}
+
+.card h1 {
+  margin-top: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+label {
+  font-weight: 700;
+}
+
+.hint {
+  font-weight: 500;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='search'],
+input[type='number'],
+select,
+textarea {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  font: inherit;
+  color: var(--tinta);
+  background-color: #fff;
+  border: 1px solid #cdb79a;
+  border-radius: 8px;
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.field-error {
+  min-height: 1.3em;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--error);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0 1rem;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+/* ---------- Botones ---------- */
+
+.btn-primary,
+.btn-secondary,
+.btn-danger {
+  display: inline-block;
+  padding: 0.6rem 1.1rem;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.btn-primary {
+  color: #fff;
+  background-color: var(--terracota);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background-color: var(--terracota-osc);
+}
+
+.btn-secondary {
+  color: var(--tinta);
+  background-color: transparent;
+  border-color: #cdb79a;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background-color: #f3e6d0;
+}
+
+.btn-danger {
+  color: #fff;
+  background-color: var(--error);
+}
+
+.btn-link {
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--terracota-osc);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- Estados: cargando, error, vacío ---------- */
+
+.status,
+.empty {
+  padding: 1rem;
+  text-align: center;
+  color: #6a4a35;
+}
+
+.banner-error {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  color: #6f1812;
+  background-color: #fbe1de;
+  border: 1px solid #e8a9a3;
+  border-radius: 10px;
+}
+
+.banner-error p {
+  margin: 0 0 0.5rem;
+}
+
+/* ---------- Listado ---------- */
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.25rem 1rem;
+  background-color: #fbeccb;
+  border-color: #f0d9a4;
+  border-top-color: var(--mostaza);
+}
+
+.result-count {
+  margin: 0 0 0.5rem;
+  font-weight: 700;
+}
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+
+.recipe-grid[aria-busy='true'] {
+  opacity: 0.6;
+}
+
+.recipe-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem;
+  background-color: var(--papel);
+  border: 1px solid var(--linea);
+  border-radius: 14px;
+  box-shadow: 0 2px 6px rgba(91, 52, 25, 0.08);
+}
+
+.recipe-card h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.15rem;
+}
+
+.recipe-card h2 a {
+  text-decoration: none;
+}
+
+.recipe-card h2 a:hover {
+  text-decoration: underline;
+}
+
+.recipe-img {
+  flex: none;
+  border-radius: 14px;
+  box-shadow: 0 1px 4px rgba(91, 52, 25, 0.3);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.chip {
+  display: inline-block;
+  padding: 0.15rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.chip-tapas {
+  background-color: #fbe6a8;
+  color: #7a5200;
+}
+.chip-cuchara {
+  background-color: #f6d0bd;
+  color: #8f3416;
+}
+.chip-frios {
+  background-color: #d8e8d0;
+  color: #2f5a24;
+}
+.chip-postres {
+  background-color: #f6d3df;
+  color: #8c2a50;
+}
+
+.badge-draft {
+  padding: 0.1rem 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #5b4a00;
+  background-color: #fff0a8;
+  border-radius: 999px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* ---------- Detalle ---------- */
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.detail-head h1 {
+  margin: 0 0 0.4rem;
+}
+
+.ingredients {
+  padding-left: 1.4rem;
+}
+
+.link-button {
+  text-decoration: none;
+}
+
+/* ---------- Pantallas estrechas ---------- */
+
+@media (max-width: 700px) {
+  .tagline {
+    font-size: 1.5rem;
+  }
+
+  .site-header {
+    min-height: 170px;
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  .detail-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .form-actions > * {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}
